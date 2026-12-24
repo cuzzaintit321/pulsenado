@@ -1,34 +1,124 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:">
-<title>PulseNado</title><link rel="stylesheet" href="style.css"></head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="PulseNado local and SSH Linux system monitor dashboard.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>PulseNado</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header><img src="icon.svg" alt="" width="34"><strong>PulseNado</strong>
-<nav><button class="on">Overview</button><button>Processes</button><button>Storage</button><button>Sensors</button></nav>
-<button id="hosts" title="Switch computer">Local ▾</button>
-<button id="colors" title="Change accent color" aria-label="Change accent color">◉</button></header>
-<main>
-<div class="row"><div><h1 id="host">Connecting…</h1><small id="os"></small></div>
-<div class="controls"><span id="live">Waiting</span><button id="pause">Ⅱ　Pause</button></div></div>
-<div id="notice" role="status" hidden></div>
-<section>
-<div class="row sub"><b>Resource usage</b><select id="period" aria-label="Chart history"><option value="60">Last minute</option><option value="300">Last 5 minutes</option><option value="900">Last 15 minutes</option></select></div>
-<div class="grid">
-<article><div class="row"><label>Processor</label><small id="cpuinfo"></small></div>
-<div class="big" id="cpu">—</div><canvas></canvas><div id="cores"></div></article>
-<article><div class="row"><label>Memory</label><small id="total"></small></div>
-<div class="big" id="ram">—</div><canvas></canvas><div id="mem"></div></article>
-<article><div class="row"><label>Network</label><small>↓ Receive　 ↑ Send</small></div>
-<div class="big" id="net">—</div><canvas></canvas><small id="traffic"></small></article>
-<article><div class="row"><label>Disk activity</label><small>↓ Read　 ↑ Write</small></div>
-<div class="big" id="disk">—</div><canvas></canvas><small id="io"></small></article>
-</div></section>
-<section hidden><div class="row sub"><b id="count"></b><input type="search" id="search" placeholder="Search name, PID or user"></div>
-<article><table><thead><tr><th>Process</th><th>PID</th><th>User</th><th>CPU</th><th>Memory</th><th></th></tr></thead><tbody></tbody></table></article></section>
-<section hidden><h2>File systems</h2><div id="drives" class="grid"></div></section>
-<section hidden><h2>Hardware temperatures</h2><div id="temps" class="grid"></div></section>
-<footer id="model"></footer>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+  <img src="icon.svg" alt="" width="34" height="34"><strong>PulseNado</strong>
+  <nav aria-label="Monitor views">
+    <button type="button" class="on" aria-pressed="true">Overview</button>
+    <button type="button" aria-pressed="false">Processes</button>
+    <button type="button" aria-pressed="false">Storage</button>
+    <button type="button" aria-pressed="false">Sensors</button>
+  </nav>
+  <button id="hosts" type="button" title="Switch computer" aria-haspopup="dialog">Local ▾</button>
+  <button id="colors" type="button" title="Change accent color" aria-label="Change accent color">◉</button>
+</header>
+<main id="main" tabindex="-1">
+  <div class="row">
+    <div><h1 id="host">Connecting…</h1><small id="os"></small></div>
+    <div class="controls"><span id="live" aria-live="polite">Waiting</span><button id="pause" type="button" aria-pressed="false">Ⅱ　Pause</button></div>
+  </div>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <section aria-label="Overview">
+    <div class="row sub">
+      <h2 class="sub-title">Resource usage</h2>
+      <label class="sr-only" for="period">Chart history</label>
+      <select id="period" aria-label="Chart history">
+        <option value="60">Last minute</option>
+        <option value="300">Last 5 minutes</option>
+        <option value="900">Last 15 minutes</option>
+      </select>
+    </div>
+    <div class="grid">
+      <article>
+        <div class="row"><h3 class="metric-label">Processor</h3><small id="cpuinfo"></small></div>
+        <div class="big" id="cpu">—</div>
+        <canvas role="img" aria-label="Processor utilization history"></canvas>
+        <div id="cores"></div>
+      </article>
+      <article>
+        <div class="row"><h3 class="metric-label">Memory</h3><small id="total"></small></div>
+        <div class="big" id="ram">—</div>
+        <canvas role="img" aria-label="Memory utilization history"></canvas>
+        <div id="mem"></div>
+      </article>
+      <article>
+        <div class="row"><h3 class="metric-label">Network</h3><small>↓ Receive　 ↑ Send</small></div>
+        <div class="big" id="net">—</div>
+        <canvas role="img" aria-label="Network activity history"></canvas>
+        <small id="traffic"></small>
+      </article>
+      <article>
+        <div class="row"><h3 class="metric-label">Disk activity</h3><small>↓ Read　 ↑ Write</small></div>
+        <div class="big" id="disk">—</div>
+        <canvas role="img" aria-label="Disk activity history"></canvas>
+        <small id="io"></small>
+      </article>
+    </div>
+  </section>
+  <section aria-label="Processes" hidden>
+    <div class="row sub">
+      <b id="count" aria-live="polite"></b>
+      <label class="sr-only" for="search">Search processes</label>
+      <input type="search" id="search" placeholder="Search name, PID or user" aria-label="Search name, PID or user">
+    </div>
+    <article>
+      <table>
+        <caption class="sr-only">Running processes</caption>
+        <thead>
+          <tr>
+            <th scope="col" aria-sort="none">Process</th>
+            <th scope="col" aria-sort="none">PID</th>
+            <th scope="col" aria-sort="none">User</th>
+            <th scope="col" aria-sort="descending">CPU</th>
+            <th scope="col" aria-sort="none">Memory</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </article>
+  </section>
+  <section aria-label="Storage" hidden>
+    <h2>File systems</h2>
+    <div id="drives" class="grid"></div>
+  </section>
+  <section aria-label="Sensors" hidden>
+    <h2>Hardware temperatures</h2>
+    <div id="temps" class="grid"></div>
+  </section>
+  <footer id="model"></footer>
 </main>
-<dialog id="switcher"><h2>Monitor a computer</h2><p>Use an existing SSH alias or user@host. Remote monitoring is read-only and requires Python 3 and psutil.</p><input id="target" placeholder="yeet" maxlength="128"><div class="row"><button id="local">This computer</button><button id="cancel">Cancel</button><button id="connect" class="on">Connect</button></div></dialog>
-<dialog id="confirm"><h2 id="question"></h2><p>Unsaved work may be lost. Force kill ends the process immediately.</p><div class="row"><button id="back">Cancel</button><button id="force">Force kill</button><button id="end">Terminate</button></div></dialog>
-<script src="app.js"></script></body></html>
+<dialog id="switcher" aria-labelledby="switcher-title">
+  <h2 id="switcher-title">Monitor a computer</h2>
+  <p>Use an existing SSH alias, user@host, or user@host:port. Remote monitoring is read-only and requires Python 3 and psutil.</p>
+  <label class="field-label" for="target">SSH target</label>
+  <input id="target" type="text" placeholder="yeet or ray@yeet" maxlength="253" autocomplete="off" spellcheck="false">
+  <p id="target-error" class="field-error" role="alert" hidden></p>
+  <div class="row">
+    <button id="local" type="button">This computer</button>
+    <button id="cancel" type="button">Cancel</button>
+    <button id="connect" type="button" class="on">Connect</button>
+  </div>
+</dialog>
+<dialog id="confirm" aria-labelledby="question">
+  <h2 id="question"></h2>
+  <p>Unsaved work may be lost. Force kill ends the process immediately.</p>
+  <div class="row">
+    <button id="back" type="button">Cancel</button>
+    <button id="force" type="button">Force kill</button>
+    <button id="end" type="button">Terminate</button>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

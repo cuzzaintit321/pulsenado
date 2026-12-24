@@ -1,0 +1,20 @@
+[project]
+name = "pulsenado"
+version = "0.1.0"
+description = "Native Linux GTK4/Libadwaita performance monitor with local and read-only SSH telemetry."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "psutil>=5.9",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "C4", "EXE", "S", "UP", "SIM"]
+
+[tool.bandit]
+exclude_dirs = [".git", ".venv"]
