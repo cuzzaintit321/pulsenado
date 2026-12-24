@@ -1,45 +1,84 @@
 # ![PulseNado — Linux System Monitor](assets/pulsenado-cover.png)
 
-A Linux desktop resource monitor for GNOME. The GTK 4 and Libadwaita window contains a WebKitGTK dashboard. Python collects data with psutil. No local HTTP service, account, telemetry, or cloud backend.
+[![Desktop regression tests](https://github.com/cuzzaintit321/pulsenado/actions/workflows/desktop-tests.yml/badge.svg)](https://github.com/cuzzaintit321/pulsenado/actions/workflows/desktop-tests.yml)
+
+A native Linux desktop resource monitor for GNOME built with GTK 4, Libadwaita, WebKitGTK 6.0, and Python (`psutil`). PulseNado inspects local CPU, memory, swap, network, disk, filesystem, thermal sensor, and process telemetry, and supports agentless, read-only remote monitoring over OpenSSH—with no local HTTP service, background daemon, account, or cloud backend.
 
 **Copyright © 2026 Jason Paul Edwards. All rights reserved.** See [LICENSE](LICENSE) for terms covering the original code, documentation, and artwork. [Request permission](https://jasonpauledwards.com/) before reusing protected material beyond those terms.
 
-## install on fedora workstation
+## Features
 
-Clone the repository or extract its ZIP. Open a terminal in the PulseNado folder and run
+- **Overview**: 1 Hz sampling with selectable 1-, 5-, or 15-minute in-memory chart history (`MAX_SAMPLES = 901`), per-logical-CPU sparklines, memory/swap/cache breakdown, network and disk throughput rates, pause/freeze inspection, and theme accent cycling.
+- **Processes**: Live searchable and sortable process table with per-thread CPU %, resident memory (RSS), and ownership-verified `SIGTERM` / `SIGKILL` controls for local user processes.
+- **Storage & Sensors**: Deduplicated mounted filesystem capacity cards and Linux `hwmon` hardware temperature readings (including exposed GPU thermals).
+- **Agentless Read-Only SSH Monitoring**: Streams `collector.py` over `ssh -T` stdin to `python3 -` on trusted hosts using existing SSH aliases (`yeet`), `user@host`, or `user@host:port`. Process termination controls are disabled in remote mode.
+
+## Installation on Fedora Workstation
+
+Clone the repository or extract its archive, then run the user installer:
 
 ```sh
 bash install.sh
 ~/.local/bin/pulsenado
 ```
 
-The installer uses DNF for missing dependencies and installs the app for the current user. Launch it again from Activities. Run the installer again to update it. To run directly from source with dependencies installed, use `/usr/bin/python3 pulse.py`.
+`install.sh` checks runtime dependencies (`python3-gobject`, `python3-psutil`, `gtk4`, `libadwaita`, `webkitgtk6.0`, `openssh-clients`) using `dnf` when missing and installs PulseNado into `${XDG_DATA_HOME:-$HOME/.local/share}/pulsenado`, `~/.local/bin/pulsenado`, and your desktop applications menu. Re-run `install.sh` to update.
 
-## use
-
-- Overview samples about once per second. The graphs fill from the right as samples arrive. Choose one, five or fifteen minutes of in-memory history. Pause freezes the view while sampling continues. Changing hosts clears history. The circle in the top right cycles accent colors.
-- CPU shows the average across logical CPUs. Each thread has its own graph. Memory usage is total minus available. Network excludes loopback and can include virtual interfaces. Disk counters exclude partitions and common virtual block devices. Rates are calculated between samples. Totals are kernel counters, which can reset when devices change.
-- Processes sorts by CPU by default. Click column headings to sort, or filter by name, user or PID. CPU is per logical processor so a process can exceed 100%. Memory is resident size. Pause to keep rows stationary. End asks for confirmation. Terminate sends SIGTERM and Force kill sends SIGKILL. Both check identity and ownership before acting.
-- Storage shows mounted file systems and capacity. Sensors lists available Linux temperature readings, including GPU readings where the driver exposes them through hwmon. No SMART wear estimate is inferred from disk traffic.
-- The Local menu switches to an SSH host such as `yeet`. Use a trusted host with working noninteractive key authentication, an existing known-host entry, Python 3.10+ and psutil. On Ubuntu the remote package is `python3-psutil`. The collector runs via SSH standard input without installing a service or writing a remote script. The host is read-only in the interface. Switch back with This computer. SSH diagnostics appear in the launching terminal.
-
-## verify
-
-From the project directory, run
+To run directly from the repository checkout when dependencies are installed:
 
 ```sh
-python3 -m unittest -v
-python3 -c 'import collector,json;print(json.dumps(collector.Monitor().sample()))' | node test_dashboard.cjs
+/usr/bin/python3 pulse.py
+```
+
+## Usage & Remote SSH Monitoring
+
+- **Overview**: Samples once per second. Choose `Last minute`, `Last 5 minutes`, or `Last 15 minutes` history. `Pause` freezes the displayed snapshot while background sampling continues. Switching hosts clears history.
+- **Processes**: Sorts by CPU descending by default. Click or press `Enter`/`Space` on column headings to sort, or filter by name, user, or PID. `End…` prompts for confirmation before sending `SIGTERM` (`Terminate`) or `SIGKILL` (`Force kill`), verifying PID, `create_time`, and real UID ownership.
+- **SSH Hosts**: Click `Local ▾` and enter a host alias (`yeet`), `user@host`, or `user@host:port` (for example `ray@yeet:2222`). Remote hosts must have working non-interactive SSH key authentication, an existing `known_hosts` entry, Python 3.10+, and `psutil` (`python3-psutil`). Click `This computer` to return to local monitoring.
+
+## Architecture & Security Boundaries
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [SECURITY.md](SECURITY.md) for the full design and threat model:
+
+- **Strict SSH Input & Execution**: Validates targets against a strict allowlist (rejecting leading `-`, whitespace, control characters, and shell metacharacters) and invokes OpenSSH with `shutil.which("ssh")`, `shell=False`, `--` separator, `BatchMode=yes`, `StrictHostKeyChecking=yes`, `ConnectTimeout=6`, `ClearAllForwardings=yes`, `ForwardAgent=no`, and `PermitLocalCommand=no`.
+- **Bounded Remote Streams**: Enforces a `2 MiB` max line limit, `15 s` stream idle timeout, UTF-8 decoding, `NaN`/`Infinity` rejection, and JSON schema validation.
+- **WebView & DOM Hardening**: Enforces a strict Content Security Policy (`default-src 'none'` without `'unsafe-inline'`), blocks external WebView navigation via `decide-policy`, and updates the DOM strictly with `textContent`.
+
+## Testing & Verification
+
+Run the automated test, lint, and security suite from the repository root:
+
+```sh
+bash -n install.sh
+python3 -m compileall -q collector.py pulse.py test_monitor.py test_ui.py
+ruff check .
+bandit -r . -c pyproject.toml
+python3 -W error::ResourceWarning -m unittest -v test_monitor
+node --check app.js
+python3 -c 'import collector, json; print(json.dumps(collector.Monitor().sample()))' | node test_dashboard.cjs
+```
+
+In a graphical desktop session, you can also run the GTK/WebKit smoke test (exits after the first rendered sample or times out after 20 seconds; close any running PulseNado instance first):
+
+```sh
 /usr/bin/python3 pulse.py --smoke
 ```
 
-The second test uses Node and a simulated DOM. The last test requires a graphical session and exits after the first dashboard render or fails after 20 seconds. Close any existing instance first. An additional browser test, `python3 test_ui.py`, requires Playwright and Chromium.
+An optional headless Chromium integration suite (`test_ui.py`) is included for environments with `playwright` and `chromium` installed.
 
-## remove
+## Uninstall
 
-Close PulseNado. Remove only the installed files with
+Close PulseNado and remove the installed user files:
 
 ```sh
 rm -f ~/.local/bin/pulsenado ~/.local/share/applications/io.github.cuzzaintit321.PulseNado.desktop
-rm -f ~/.local/share/pulsenado/{collector.py,pulse.py,index.html,app.js,style.css,icon.svg}
+rm -rf ~/.local/share/pulsenado
 ```
+
+## Documentation
+
+- [Architecture Overview](docs/ARCHITECTURE.md)
+- [Security Policy](SECURITY.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+- [License](LICENSE)

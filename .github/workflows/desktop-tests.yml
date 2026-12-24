@@ -3,21 +3,39 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Install dependencies
+
+      - name: Install system and security check dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-psutil
-      - name: Check installer syntax
-        run: bash -n install.sh
-      - name: Run regression tests
+          sudo apt-get install -y python3-psutil python3-venv openssh-client shellcheck
+          python3 -m venv /tmp/lint-venv
+          /tmp/lint-venv/bin/pip install --quiet --upgrade pip ruff bandit
+
+      - name: Check installer syntax and shell lint
         run: |
-          /usr/bin/python3 -m unittest -v test_monitor
-          /usr/bin/python3 -c 'import collector,json;print(json.dumps(collector.Monitor().sample()))' | node test_dashboard.cjs
+          bash -n install.sh
+          shellcheck install.sh
+
+      - name: Check Python compilation, Ruff lint, and Bandit security scan
+        run: |
+          /usr/bin/python3 -m compileall -q collector.py pulse.py test_monitor.py test_ui.py
+          /tmp/lint-venv/bin/ruff check .
+          /tmp/lint-venv/bin/bandit -r . -c pyproject.toml
+
+      - name: Run Python tests with ResourceWarning as error
+        run: /usr/bin/python3 -W error::ResourceWarning -m unittest -v test_monitor
+
+      - name: Check JavaScript syntax and run dashboard tests
+        run: |
+          node --check app.js
+          /usr/bin/python3 -c 'import collector, json; print(json.dumps(collector.Monitor().sample()))' | node test_dashboard.cjs
